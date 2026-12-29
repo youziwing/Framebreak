@@ -1,3 +1,7 @@
+if _G.KontraV2 and _G.KontraV2.Stop then
+    pcall(_G.KontraV2.Stop)
+end
+
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 
@@ -11,7 +15,7 @@ local cfg = {
     tracerThickness = 1, boxWidth = 52,
     cBox = rgb(255, 60, 60), cSkel = rgb(255, 255, 255), cDist = rgb(170, 200, 255),
     cTracer = rgb(255, 60, 60), cTarget = rgb(255, 210, 60),
-    aimEnabled = true, aimDebug = false, aimHoldRmb = true,
+    aimEnabled = true, aimDebug = false, aimHoldRmb = true, aimMouse = "None",
     aimMode = "Hold", aimKey = 0x45, aimSmooth = 25,
     aimSens = 1.0, aimSticky = true, aimHighlight = true, aimSnapline = false,
     aimDistance = 1500, aimBone = "Head", aimPriority = "Crosshair",
@@ -51,6 +55,15 @@ local function keyDown(vk)
     if vk == 0x02 then return ismouse2pressed and ismouse2pressed() or false end
     if iskeypressed then return iskeypressed(vk) end
     return false
+end
+
+local MOUSE_KEYS = {
+    ["Left Mouse"] = 0x01, ["Right Mouse"] = 0x02, ["Middle Mouse"] = 0x04,
+    ["Mouse 4"] = 0x05, ["Mouse 5"] = 0x06,
+}
+
+local function aimKeyCode()
+    return MOUSE_KEYS[cfg.aimMouse] or cfg.aimKey
 end
 
 local PART_NAMES = {
@@ -396,7 +409,7 @@ end
 
 local function aimActive()
     if cfg.aimMode == "Always" then return true end
-    local down = keyDown(cfg.aimKey)
+    local down = keyDown(aimKeyCode())
     if cfg.aimMode == "Hold" then return down end
     if down and not aimPrevDown then aimToggled = not aimToggled end
     aimPrevDown = down
@@ -453,14 +466,15 @@ local function dbg(msg)
 end
 
 local function runAim(center, camPos, lchar, dt, menuOpen)
+    local aimVk = aimKeyCode()
     local rbxActive = (not isrbxactive) or isrbxactive()
     local modeActive = aimActive()
     local engaged = (not menuOpen) and rbxActive and modeActive
 
     if not engaged then
-        if keyDown(cfg.aimKey) then
+        if keyDown(aimVk) then
             dbg(string.format("key 0x%02X is down but aim is blocked: menuOpen=%s robloxActive=%s modeActive=%s mode=%s",
-                cfg.aimKey, tostring(menuOpen), tostring(rbxActive), tostring(modeActive), tostring(cfg.aimMode)))
+                aimVk, tostring(menuOpen), tostring(rbxActive), tostring(modeActive), tostring(cfg.aimMode)))
         end
         setRmb(false)
         resetAim()
@@ -468,7 +482,7 @@ local function runAim(center, camPos, lchar, dt, menuOpen)
     end
 
     local physicalRmb = ismouse2pressed and ismouse2pressed() or false
-    local wantRmb = cfg.aimHoldRmb and cfg.aimKey ~= 0x02 and (rmbHeld or not physicalRmb)
+    local wantRmb = cfg.aimHoldRmb and aimVk ~= 0x02 and (rmbHeld or not physicalRmb)
     setRmb(wantRmb and true or false)
 
     local target, targetPt
@@ -725,6 +739,7 @@ else
         cfg.aimKey = vk
         print(string.format("[Kontra] aim key set to 0x%02X", tonumber(vk) or 0))
     end})
+    D(aim, "aimMouse", "Mouse button (overrides key)", {"None", "Left Mouse", "Right Mouse", "Middle Mouse", "Mouse 4", "Mouse 5"})
     T(aim, "aimHoldRmb", "Hold right mouse while aiming")
     S(aim, "aimSmooth", "Smoothing (100 = snap)", 1, 100, 1, "%")
     S(aim, "aimSens", "Mouse sensitivity", 0.1, 3, 0.05, "x")
